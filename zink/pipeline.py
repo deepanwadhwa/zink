@@ -1,7 +1,6 @@
 # pipeline.py
 import random
 import json
-import os
 from collections import defaultdict
 from functools import lru_cache
 from threading import RLock
@@ -201,20 +200,19 @@ class Pseudonymizer:
             used_ids_per_label = defaultdict(set)
             available_ids_per_label = {}
 
-            # Load existing mapping from default path
             mapping_file = get_default_mapping_path()
-            if os.path.exists(mapping_file):
-                try:
-                    with open(mapping_file, "r") as f:
-                        loaded_mapping = json.load(f)
-                        # Reconstruct entity_to_id_map and used_ids_per_label
-                        # Expected format: {"label": {"original_text": "id"}}
-                        for label, entries in loaded_mapping.items():
-                            for original_text, ent_id in entries.items():
-                                entity_to_id_map[(label, original_text)] = ent_id
-                                used_ids_per_label[label].add(ent_id)
-                except Exception as e:
-                    print(f"Warning: Failed to load mapping file {mapping_file}: {e}")
+            try:
+                stream = open(mapping_file, encoding="utf-8")
+            except FileNotFoundError:
+                loaded_mapping = {}
+            else:
+                with stream:
+                    loaded_mapping = json.load(stream)
+
+            for label, entries in loaded_mapping.items():
+                for original_text, ent_id in entries.items():
+                    entity_to_id_map[(label, original_text)] = ent_id
+                    used_ids_per_label[label].add(ent_id)
 
             for e in merged_entities:
                 label = e["label"]
