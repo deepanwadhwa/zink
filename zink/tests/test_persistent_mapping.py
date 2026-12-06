@@ -253,6 +253,35 @@ def test_new_mapping_directory_is_private_under_permissive_umask(monkeypatch, tm
     assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
 
 
+def test_numbered_redaction_preserves_unreadable_mapping(
+    numbered_predictor, mapping_file, monkeypatch
+):
+    original = b'{"person": {"Alice": "1234"}}'
+    mapping_file.write_bytes(original)
+
+    def deny_read(*args, **kwargs):
+        raise PermissionError("simulated mapping read failure")
+
+    monkeypatch.setattr("zink.pipeline.open", deny_read, raising=False)
+
+    with pytest.raises(PermissionError, match="simulated mapping read failure"):
+        zn.redact("Bob.", ("person",), numbered_entities=True)
+
+    assert mapping_file.read_bytes() == original
+
+
+def test_numbered_redaction_preserves_invalid_json_mapping(
+    numbered_predictor, mapping_file
+):
+    original = b'{"person": {"Alice": "1234"}'
+    mapping_file.write_bytes(original)
+
+    with pytest.raises(json.JSONDecodeError):
+        zn.redact("Bob.", ("person",), numbered_entities=True)
+
+    assert mapping_file.read_bytes() == original
+
+
 @pytest.mark.parametrize("failure", ["serialization", "replacement"])
 def test_failed_mapping_write_preserves_old_file_and_removes_temporary(
     numbered_predictor, mapping_file, monkeypatch, capsys, failure

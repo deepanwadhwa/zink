@@ -53,6 +53,12 @@ def redact(
     Returns:
         zink.result.PseudonymizationResult: Redacted text, detected spans and
         the number of replacements.
+
+    Raises:
+        OSError: If the numbered mapping cannot be read. A missing mapping
+            file starts a new mapping.
+        UnicodeDecodeError: If the numbered mapping is not valid UTF-8.
+        json.JSONDecodeError: If the numbered mapping contains invalid JSON.
     """
     if extractor is None and merger is None and replacer is None and use_json_mapping:
         # Use global instance + built-in concurrency if desired
